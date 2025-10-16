@@ -2,9 +2,8 @@ use std::f32::consts::TAU;
 
 use avian2d::prelude::*;
 use bevy::{
-    camera::ScalingMode, color::palettes::tailwind::*,
-    dev_tools::states::log_transitions, prelude::*,
-    window::PrimaryWindow,
+    camera::ScalingMode, color::palettes::tailwind::*, dev_tools::states::log_transitions,
+    prelude::*, window::PrimaryWindow,
 };
 
 const CANVAS_SIZE: Vec2 = Vec2::new(80., 10.);
@@ -22,10 +21,7 @@ fn main() -> AppExit {
         ))
         .init_state::<AppState>()
         .add_systems(Startup, startup)
-        .add_systems(
-            OnEnter(AppState::GameOver),
-            spawn_game_over,
-        )
+        .add_systems(OnEnter(AppState::GameOver), spawn_game_over)
         .add_systems(OnEnter(AppState::Playing), start_game)
         .add_systems(
             FixedUpdate,
@@ -40,17 +36,11 @@ fn main() -> AppExit {
         .add_systems(Update, log_transitions::<AppState>)
         .add_observer(spawn_level_asteroids)
         .add_observer(spawn_ship)
-        .add_systems(
-            Update,
-            check_end_level
-                .run_if(in_state(AppState::Playing)),
-        )
+        .add_systems(Update, check_end_level.run_if(in_state(AppState::Playing)))
         .run()
 }
 
-#[derive(
-    Debug, Clone, Copy, Default, Eq, PartialEq, Hash, States,
-)]
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Hash, States)]
 enum AppState {
     #[default]
     GameOver,
@@ -104,10 +94,7 @@ fn spawn_game_over(mut commands: Commands) {
             children![Text::new("New Game")],
         ))
         .observe(
-            |_: On<Pointer<Click>>,
-             mut next_state: ResMut<
-                NextState<AppState>,
-            >| {
+            |_: On<Pointer<Click>>, mut next_state: ResMut<NextState<AppState>>| {
                 next_state.set(AppState::Playing);
             },
         );
@@ -123,16 +110,8 @@ fn spawn_ship(
 ) {
     let mut gizmo = GizmoAsset::default();
 
-    let ship = Triangle2d::new(
-        Vec2::new(-0.6, -1.),
-        Vec2::new(0., 1.),
-        Vec2::new(0.6, -1.),
-    );
-    gizmo.primitive_2d(
-        &ship,
-        Isometry2d::default(),
-        SLATE_50,
-    );
+    let ship = Triangle2d::new(Vec2::new(-0.6, -1.), Vec2::new(0., 1.), Vec2::new(0.6, -1.));
+    gizmo.primitive_2d(&ship, Isometry2d::default(), SLATE_50);
 
     let mut propulsion_gizmo = GizmoAsset::default();
 
@@ -155,47 +134,34 @@ fn spawn_ship(
             },
             DespawnOnExit(AppState::GameOver),
             RigidBody::Dynamic,
-            Collider::triangle(
-                ship.vertices[0],
-                ship.vertices[1],
-                ship.vertices[2],
-            ),
+            Collider::triangle(ship.vertices[0], ship.vertices[1], ship.vertices[2]),
             LinearVelocity::ZERO,
             WrappingMovement,
             RotationSpeed(Rot2::degrees(180.)),
             children![(
                 Propulsion(Gizmo {
-                    handle: gizmo_assets
-                        .add(propulsion_gizmo.clone()),
+                    handle: gizmo_assets.add(propulsion_gizmo.clone()),
                     ..default()
                 }),
                 Gizmo {
-                    handle: gizmo_assets
-                        .add(propulsion_gizmo),
+                    handle: gizmo_assets.add(propulsion_gizmo),
                     ..default()
                 },
             )],
-            CollisionLayers::new(
-                GameLayer::Ship,
-                [GameLayer::Asteroid],
-            ),
+            CollisionLayers::new(GameLayer::Ship, [GameLayer::Asteroid]),
             CollisionEventsEnabled,
         ))
         .observe(
             |trigger: On<CollisionStart>,
              mut lives: ResMut<Lives>,
-             mut next_state: ResMut<
-                NextState<AppState>,
-            >,
+             mut next_state: ResMut<NextState<AppState>>,
              mut commands: Commands| {
                 let Some(n) = lives.0.checked_sub(1) else {
                     next_state.set(AppState::GameOver);
                     return;
                 };
                 lives.0 = n;
-                commands
-                    .entity(trigger.collider1)
-                    .despawn();
+                commands.entity(trigger.collider1).despawn();
                 commands.trigger(SpawnShip);
             },
         );
@@ -232,23 +198,14 @@ fn start_game(
 pub struct WrappingMovement;
 
 fn wrapping_movement(
-    mut wrappers: Query<
-        &mut Transform,
-        With<WrappingMovement>,
-    >,
+    mut wrappers: Query<&mut Transform, With<WrappingMovement>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform)>,
 ) -> Result {
     let (camera, camera_transform) = camera.into_inner();
 
-    let bottom_right = camera.viewport_to_world_2d(
-        camera_transform,
-        window.resolution.size(),
-    )?;
-    let top_left = camera.viewport_to_world_2d(
-        camera_transform,
-        Vec2::ZERO,
-    )?;
+    let bottom_right = camera.viewport_to_world_2d(camera_transform, window.resolution.size())?;
+    let top_left = camera.viewport_to_world_2d(camera_transform, Vec2::ZERO)?;
 
     let width_height = (bottom_right - top_left).abs();
 
@@ -274,8 +231,7 @@ fn linear_movement(
     propulsion: Single<(Entity, &Propulsion, Has<Gizmo>)>,
     mut commands: Commands,
 ) {
-    let (entity, propulsion, has_gizmo) =
-        propulsion.into_inner();
+    let (entity, propulsion, has_gizmo) = propulsion.into_inner();
 
     if has_gizmo {
         commands.entity(entity).remove::<Gizmo>();
@@ -285,14 +241,10 @@ fn linear_movement(
 
     if input.pressed(KeyCode::KeyW) {
         if !has_gizmo {
-            commands
-                .entity(entity)
-                .insert(propulsion.0.clone());
+            commands.entity(entity).insert(propulsion.0.clone());
         }
 
-        force.apply_force(
-            (transform.rotation * Vec3::Y * 8.).xy(),
-        );
+        force.apply_force((transform.rotation * Vec3::Y * 8.).xy());
     }
 }
 
@@ -304,19 +256,12 @@ fn rotational_movement(
     time: Res<Time>,
     input: Res<ButtonInput<KeyCode>>,
 ) {
-    for (rotational_speed, mut transform) in &mut spinnable
-    {
+    for (rotational_speed, mut transform) in &mut spinnable {
         if input.pressed(KeyCode::KeyA) {
-            transform.rotate_z(
-                -rotational_speed.0.as_radians()
-                    * time.delta_secs(),
-            );
+            transform.rotate_z(-rotational_speed.0.as_radians() * time.delta_secs());
         } else {
             if input.pressed(KeyCode::KeyD) {
-                transform.rotate_z(
-                    rotational_speed.0.as_radians()
-                        * time.delta_secs(),
-                );
+                transform.rotate_z(rotational_speed.0.as_radians() * time.delta_secs());
             }
         }
     }
@@ -378,37 +323,24 @@ fn spawn_level_asteroids(
 ) -> Result {
     let (camera, camera_transform) = camera.into_inner();
 
-    let bottom_right = camera.viewport_to_world_2d(
-        camera_transform,
-        window.resolution.size(),
-    )?;
-    let top_left = camera.viewport_to_world_2d(
-        camera_transform,
-        Vec2::ZERO,
-    )?;
+    let bottom_right = camera.viewport_to_world_2d(camera_transform, window.resolution.size())?;
+    let top_left = camera.viewport_to_world_2d(camera_transform, Vec2::ZERO)?;
 
     for _ in 0..current_level.0 {
         use rand::{Rng, rng};
 
         let mut rng = rng();
         let velocity = rng.random::<f32>() * 10.;
-        let angle =
-            Vec2::from_angle(rng.random_range(0.0..TAU));
+        let angle = Vec2::from_angle(rng.random_range(0.0..TAU));
 
         commands.queue(SpawnAsteroid {
             asteroid: Asteroid {
                 size: AsteroidSize::Large,
             },
-            linear_velocity: LinearVelocity(
-                velocity * angle,
-            ),
+            linear_velocity: LinearVelocity(velocity * angle),
             transform: Transform::from_xyz(
-                bottom_right
-                    .x
-                    .lerp(top_left.x, rng.random()),
-                bottom_right
-                    .y
-                    .lerp(top_left.y, rng.random()),
+                bottom_right.x.lerp(top_left.x, rng.random()),
+                bottom_right.y.lerp(top_left.y, rng.random()),
                 0.,
             ),
         });
@@ -427,19 +359,12 @@ impl Command for SpawnAsteroid {
     fn apply(self, world: &mut World) -> () {
         let mut gizmo = GizmoAsset::default();
 
-        gizmo.circle_2d(
-            Isometry2d::default(),
-            self.asteroid.size.radius(),
-            SLATE_50,
-        );
+        gizmo.circle_2d(Isometry2d::default(), self.asteroid.size.radius(), SLATE_50);
 
-        let mut gizmo_assets = world
-            .get_resource_mut::<Assets<GizmoAsset>>()
-            .unwrap();
+        let mut gizmo_assets = world.get_resource_mut::<Assets<GizmoAsset>>().unwrap();
         let handle = gizmo_assets.add(gizmo);
 
-        let collider =
-            Collider::circle(self.asteroid.size.radius());
+        let collider = Collider::circle(self.asteroid.size.radius());
         world
             .commands()
             .spawn((
@@ -461,9 +386,7 @@ fn observe_asteroid_collision(
     asteroids: Query<(&Asteroid, &Transform)>,
     mut commands: Commands,
 ) {
-    let Ok((asteroid, transform)) =
-        asteroids.get(trigger.collider1)
-    else {
+    let Ok((asteroid, transform)) = asteroids.get(trigger.collider1) else {
         return;
     };
     let num_asteroids_to_spawn = asteroid.to_fragments();
@@ -475,8 +398,7 @@ fn observe_asteroid_collision(
 
         let mut rng = rng();
         let velocity = rng.random::<f32>() * 10.;
-        let angle =
-            Vec2::from_angle(rng.random_range(0.0..TAU));
+        let angle = Vec2::from_angle(rng.random_range(0.0..TAU));
 
         // push the new asteroid in the direction it will travel
         let mut new_transform = transform.clone();
@@ -487,20 +409,12 @@ fn observe_asteroid_collision(
         commands.queue(SpawnAsteroid {
             asteroid: Asteroid {
                 size: match asteroid.size {
-                    AsteroidSize::Small => unreachable!(
-                        "small asteroids don't spawn more"
-                    ),
-                    AsteroidSize::Medium => {
-                        AsteroidSize::Small
-                    }
-                    AsteroidSize::Large => {
-                        AsteroidSize::Medium
-                    }
+                    AsteroidSize::Small => unreachable!("small asteroids don't spawn more"),
+                    AsteroidSize::Medium => AsteroidSize::Small,
+                    AsteroidSize::Large => AsteroidSize::Medium,
                 },
             },
-            linear_velocity: LinearVelocity(
-                velocity * angle,
-            ),
+            linear_velocity: LinearVelocity(velocity * angle),
             transform: transform.clone(),
         });
     }
@@ -510,10 +424,7 @@ struct ShotTimer(Timer);
 
 impl Default for ShotTimer {
     fn default() -> Self {
-        Self(Timer::from_seconds(
-            0.5,
-            TimerMode::Once,
-        ))
+        Self(Timer::from_seconds(0.5, TimerMode::Once))
     }
 }
 
@@ -543,16 +454,11 @@ fn fire(
     if input.pressed(KeyCode::Space) {
         *timer = ShotTimer::default();
         let mut gizmo = GizmoAsset::default();
-        gizmo.circle_2d(
-            Isometry2d::default(),
-            0.1,
-            SLATE_50,
-        );
+        gizmo.circle_2d(Isometry2d::default(), 0.1, SLATE_50);
 
         let mut transform = ship.into_inner().clone();
 
-        transform.translation +=
-            transform.rotation * Vec3::Y;
+        transform.translation += transform.rotation * Vec3::Y;
 
         commands
             .spawn((
@@ -563,24 +469,13 @@ fn fire(
                 },
                 transform,
                 RigidBody::Dynamic,
-                LinearVelocity(
-                    (transform.rotation * Vec3::Y).xy()
-                        * 10.,
-                ),
+                LinearVelocity((transform.rotation * Vec3::Y).xy() * 10.),
                 Collider::circle(0.1),
-                CollisionLayers::new(
-                    GameLayer::Ship,
-                    [GameLayer::Asteroid],
-                ),
+                CollisionLayers::new(GameLayer::Ship, [GameLayer::Asteroid]),
                 CollisionEventsEnabled,
             ))
-            .observe(
-                |trigger: On<CollisionStart>,
-                 mut commands: Commands| {
-                    commands
-                        .entity(trigger.collider1)
-                        .despawn();
-                },
-            );
+            .observe(|trigger: On<CollisionStart>, mut commands: Commands| {
+                commands.entity(trigger.collider1).despawn();
+            });
     }
 }
