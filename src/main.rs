@@ -239,7 +239,7 @@ fn linear_movement(
 
     let (transform, mut force) = ship.into_inner();
 
-    if input.pressed(KeyCode::KeyW) {
+    if input.pressed(KeyCode::KeyF) {
         if !has_gizmo {
             commands.entity(entity).insert(propulsion.0.clone());
         }
@@ -257,10 +257,10 @@ fn rotational_movement(
     input: Res<ButtonInput<KeyCode>>,
 ) {
     for (rotational_speed, mut transform) in &mut spinnable {
-        if input.pressed(KeyCode::KeyA) {
+        if input.pressed(KeyCode::KeyJ) {
             transform.rotate_z(-rotational_speed.0.as_radians() * time.delta_secs());
         } else {
-            if input.pressed(KeyCode::KeyD) {
+            if input.pressed(KeyCode::KeyK) {
                 transform.rotate_z(rotational_speed.0.as_radians() * time.delta_secs());
             }
         }
